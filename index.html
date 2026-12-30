@@ -1,0 +1,127 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Букет из букв</title>
+<meta name="claude:search" content="Подарок-открытка: букет лилий из букв раскрывается, вращается и рассыпается. Под ним окно с кодом. Анимация на canvas.">
+<style>
+/* один тёмный экран: букет, строка, окно кода */
+:root{--bg:#000;--fg:#e8e6ea;--muted:#8a8791;--panel:#111318;--line:#262a33;--accent:#f27aa5;color-scheme:dark}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;overflow:hidden}
+main{height:100%;display:flex;flex-direction:column;align-items:center;gap:10px;box-sizing:border-box;padding:8px 16px 12px}
+canvas{flex:1;min-height:0;width:100%;max-width:600px;display:block}
+#msg{margin:0;color:var(--muted);text-align:center;min-height:1.4em;transition:opacity 1s}
+#code{width:100%;max-width:520px;height:118px;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;flex:none}
+#code header{display:flex;gap:6px;align-items:center;padding:7px 10px;border-bottom:1px solid var(--line);font:11px monospace;color:var(--muted)}
+#code i{width:8px;height:8px;border-radius:50%;background:var(--accent);opacity:.8}
+#code pre{margin:0;padding:6px 10px;font:11px/1.5 monospace;white-space:pre;overflow:hidden;height:74px}
+#open{position:fixed;inset:0;margin:auto;width:220px;height:56px;border-radius:14px;border:1px solid var(--accent);background:var(--panel);color:var(--fg);font-size:17px;cursor:pointer}
+</style>
+<main>
+  <canvas id="c" aria-label="Букет лилий из букв"></canvas>
+  <p id="msg"></p>
+  <div id="code"><header><i></i><i></i><i></i>&nbsp;gift.js</header><pre id="pre"></pre></div>
+</main>
+<button id="open">Открыть подарок</button>
+<script>
+// ====== МЕНЯЙТЕ ЗДЕСЬ ======
+const LETTERS = "СИЯЮЩИЕ ЛИЛИИ";                 // из этих букв состоит букет
+const MESSAGE = "С наступающим! Пусть год будет тёплым."; // подпись
+const PETALS  = [232,160,175];                          // цвет лепестков (R,G,B)
+const LENGTH  = 19;                                     // секунд до рассыпания
+// ============================
+let seed=7;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const pts=[];
+const add=(x,y,z,col,order)=>pts.push({x,y,z,col,order,s:R(),l:LETTERS[pts.length%LETTERS.length],v:[(R()-.5)*3,(R()-.2)*2.5,(R()-.5)*3]});
+const norm=a=>{const n=Math.hypot(...a);return a.map(v=>v/n)};
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const base=[0,-2.3,0];
+const heads=[[0,1.75,0],[-1.35,1.05,.35],[1.35,1.15,-.2],[-.45,.8,-1],[.5,.75,1]];
+heads.forEach((h,n)=>{
+  // стебель
+  for(let i=0;i<330;i++){const t=R(),b=Math.sin(t*Math.PI)*.12;
+    add(base[0]+(h[0]-base[0])*t*t+(R()-.5)*.09+h[0]*b,base[1]+(h[1]-base[1])*t,base[2]+(h[2]-base[2])*t*t+(R()-.5)*.09,[105,205,130],t*.45)}
+  const axis=norm([h[0]*.55,.55,h[2]*.55+.35]);
+  const u=norm(cross(axis,[0,0,1])),w=cross(axis,u);
+  // шесть лепестков
+  for(let p=0;p<6;p++){const a=p*Math.PI/3+n;
+    const dir=u.map((v,i)=>v*Math.cos(a)+w[i]*Math.sin(a)),side=cross(axis,dir);
+    for(let i=0;i<520;i++){const t=Math.sqrt(R()),q=R()*2-1;
+      const width=Math.sin(Math.PI*Math.min(t*.93+.04,1))*.27*q;
+      const out=t*.92,up=Math.sin(t*2.2)*.5-t*t*.12+q*q*.07;
+      const pos=[0,1,2].map(k=>h[k]+dir[k]*out+axis[k]*up+side[k]*width);
+      const m=Math.min(1,t*1.15);
+      const shade=R(),col=t<.3?[240,170,190]:shade<.18?[235,165,120]:shade<.4?PETALS.slice():[238,232,228];
+      add(...pos,col,.45+t*.2)}}
+  // тычинки
+  for(let j=0;j<6;j++){const a=j+n,d=u.map((v,i)=>v*Math.cos(a)+w[i]*Math.sin(a));
+    for(let i=1;i<=9;i++){const t=i/9;add(...[0,1,2].map(k=>h[k]+d[k]*t*t*.28+axis[k]*t*.75),i>7?[255,170,60]:[235,220,150],.75)}}
+});
+const dust=Array.from({length:140},()=>({x:(R()-.5)*6,y:(R()-.5)*5.5,z:(R()-.5)*4,s:R(),l:LETTERS[Math.floor(R()*LETTERS.length)]}));
+
+const cv=document.getElementById('c'),g=cv.getContext('2d');
+let W,H;function size(){const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0)}
+new ResizeObserver(size).observe(cv);size();
+const smooth=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+
+const SRC=`const letters = [..."${LETTERS}"];
+const bouquet = buildLilies(5);
+
+function bloom(point, time) {
+  const t = smoothstep(point.order, time);
+  return mix(point.bud, point.open, t);
+}
+
+function draw(time) {
+  const angle = time * 0.4;
+  for (const point of bouquet) {
+    const p = rotateY(bloom(point, time), angle);
+    const screen = project(p, camera);
+    const i = screen.x + 3 * screen.y;
+    drawGlyph(letters[i % letters.length], screen);
+  }
+}
+
+await wish("${MESSAGE}");`.split('\n');
+
+let start=null,frozen=null;
+function frame(now){
+  const t=frozen??(start===null?0:(now-start)/1000);
+  g.clearRect(0,0,W,H);
+  const ang=t*.445,c=Math.cos(ang),s=Math.sin(ang),sc=Math.min(W/4.5,H/5.3);
+  const out=smooth(LENGTH,LENGTH+3,t);
+  const ch=Math.max(5,sc*.074),cw=ch*.68;
+  const cells=new Map();
+  // в каждой клетке сетки остаётся только ближайшая точка
+  const put=(x,y,z,col,a,letter)=>{
+    const X=x*c+z*s,Z=z*c-x*s,Y=y*.969-Z*.247,D=Z*.969+y*.247,k=14/(14-D);
+    const i=Math.round(X*sc*k/cw),j=Math.round(-Y*sc*k/ch),key=i+','+j,old=cells.get(key);
+    if(!old||old.D<D)cells.set(key,{i,j,D,col,a,letter});
+  };
+  if(start!==null)for(const p of pts){
+    const grow=smooth(p.order*5,p.order*5+1.2,t);if(!grow)continue;
+    const d=1.6*p.s,f=smooth(d,d+1.58,t-LENGTH);
+    put(p.x*(.55+.45*grow)+p.v[0]*f,p.y-(1-grow)*.35+p.v[1]*f,p.z*(.55+.45*grow)+p.v[2]*f,p.col,grow*(1-f));
+  }
+  for(const p of dust)put(p.x,((p.y+t*.12*(.3+p.s)+2.75)%5.5)-2.75,p.z,[215,215,220],(.3+.6*p.s)*(1-out)*smooth(0,3,t),p.l);
+  g.textAlign='center';g.textBaseline='middle';g.font=`700 ${ch.toFixed(1)}px monospace`;
+  const n=LETTERS.length;
+  for(const q of cells.values()){
+    const light=Math.min(1.1,Math.max(.45,.82+q.D*.2));
+    g.globalAlpha=Math.max(0,Math.min(1,q.a));
+    g.fillStyle=`rgb(${q.col.map(v=>Math.min(255,v*light)|0)})`;
+    g.fillText(q.letter??LETTERS[(((q.i+3*q.j)%n)+n)%n],W/2+q.i*cw,H*.5+q.j*ch);
+  }
+  g.globalAlpha=1;
+  if(start!==null){
+    const line=Math.min(SRC.length-5,Math.max(0,t*SRC.length/LENGTH-1));
+    pre.textContent=SRC.slice(Math.floor(line),Math.floor(line)+5).join('\n');
+    msg.style.opacity=t>7&&t<LENGTH?1:0;
+    if(t>LENGTH+3.5){btn.textContent='Ещё раз';btn.hidden=false}
+  }
+  requestAnimationFrame(frame);
+}
+const btn=document.getElementById('open'),msg=document.getElementById('msg'),pre=document.getElementById('pre');
+msg.textContent=MESSAGE;msg.style.opacity=0;pre.textContent=SRC.slice(0,5).join('\n');
+btn.onclick=()=>{btn.hidden=true;start=performance.now()};
+requestAnimationFrame(frame);
+</script>
